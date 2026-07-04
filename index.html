@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Voice Data Collection — ATM Shona Corpus</title>
+<style>
+  :root{
+    --bg:#0F1D28; --card:#17293A; --ink:#F0EBDD; --ink-soft:#A6A090;
+    --line:#2B3E4E; --accent:#D4AA6A; --accent-soft:#25384A; --accent-strong:#E8C68A;
+    --navy:#F0EBDD; --navy-soft:#1D3040;
+    --warn:#D48A7C; --warn-soft:#3A2422;
+  }
+  *{box-sizing:border-box;}
+  html, body{height:100%; margin:0; overflow:hidden;}
+  body{
+    background:linear-gradient(180deg, var(--bg) 0%, var(--accent-soft) 100%); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    display:flex; justify-content:center; align-items:flex-start; padding:32px 16px;
+  }
+  .wrap{width:100%; max-width:680px;}
+  header{margin-bottom:26px; text-align:center;}
+  header .brand{
+    font-family:Georgia,"Times New Roman",serif; font-size:26px; font-weight:600;
+    color:var(--navy); letter-spacing:.02em; margin:0 0 6px;
+  }
+  header .tagline{
+    font-size:10.5px; font-weight:600; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--accent-strong); margin:0 0 14px;
+  }
+  header .rule{width:40px; height:2px; background:var(--accent); margin:0 auto 14px; border:none;}
+  header p{font-size:13px; color:var(--ink-soft); margin:0;}
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:16px;
+    padding:24px 20px; margin:0 auto 16px; max-width:380px;
+  }
+  label{display:block; font-size:12px; font-weight:600; margin-bottom:6px; color:var(--ink-soft); letter-spacing:.02em;}
+  input[type=text], select{
+    width:100%; padding:13px 16px; border-radius:12px; border:1px solid rgba(212,170,106,0.3);
+    background:rgba(212,170,106,0.14); color:var(--ink); font-size:15px; margin-bottom:16px;
+  }
+  input[type=text]::placeholder{
+    color:var(--ink-soft); opacity:0.8;
+  }
+  input[type=text]:focus{
+    outline:2px solid var(--accent); outline-offset:1px;
+  }
+  .btn{
+    width:100%; padding:14px; border-radius:12px; border:none; font-size:14px;
+    font-weight:600; letter-spacing:.03em; cursor:pointer; transition:opacity .15s;
+  }
+  .btn:active{opacity:.8;}
+  .btn:disabled{opacity:.4; cursor:not-allowed;}
+  .btn-primary{background:var(--navy); color:var(--bg);}
+  .btn-secondary{background:var(--accent-soft); color:var(--accent-strong);}
+  .btn-record{
+    background:var(--accent-soft); color:var(--accent-strong); border:1.5px solid var(--accent); border-radius:999px;
+  }
+  .btn-record.recording{background:var(--navy); color:var(--bg); border-color:var(--navy);}
+  .row{display:flex; gap:10px;}
+  .row .btn{flex:1;}
+  .progress-track{
+    height:3px; background:var(--line); overflow:hidden; margin-bottom:20px;
+  }
+  .progress-fill{height:100%; background:var(--accent); transition:width .2s;}
+  .progress-label{font-size:11px; color:var(--ink-soft); text-align:right; margin:-14px 0 16px; letter-spacing:.03em;}
+  .prompt-card{
+    background:var(--navy-soft); border-left:3px solid var(--accent); border-radius:2px;
+    padding:30px 22px; text-align:center; margin-bottom:20px;
+  }
+  .prompt-tag{
+    display:inline-block; font-size:10.5px; font-weight:700; letter-spacing:.12em;
+    color:var(--accent-strong); text-transform:uppercase; margin-bottom:12px;
+  }
+  .prompt-text{font-size:20px; font-weight:600; color:var(--ink); line-height:1.4;}
+  .rep-label{font-size:12px; color:var(--ink-soft); margin-top:10px;}
+  .status{font-size:13px; color:var(--ink-soft); text-align:center; min-height:18px; margin-bottom:14px;}
+  audio{width:100%; margin-bottom:14px;}
+  .hidden{display:none !important;}
+  .done-list{font-size:13px; color:var(--ink-soft); line-height:1.6; max-height:160px; overflow-y:auto;
+    background:var(--bg); border-radius:3px; padding:12px; margin-bottom:16px;}
+  .footnote{font-size:11.5px; color:var(--ink-soft); text-align:center; margin-top:24px; line-height:1.7;}
+  .stack{display:flex; flex-direction:column; gap:10px;}
+  .badge{display:inline-block; font-size:11px; font-weight:600; padding:3px 8px; border-radius:3px; margin-left:6px;}
+  .badge-ok{background:var(--accent-soft); color:var(--accent-strong);}
+  .badge-warn{background:var(--warn-soft); color:var(--warn);}
+  @keyframes fadeIn{from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);}}
+  .fade-in{animation:fadeIn 0.35s ease-out;}
+  body.fullscreen-mode #record-screen, body.fullscreen-mode #done-screen{
+    position:fixed; inset:0; width:100%; height:100%; max-width:none;
+    border-radius:0; margin:0; display:flex; flex-direction:column; justify-content:center;
+    overflow-y:auto; box-sizing:border-box; z-index:100;
+  }
+  .intent-btn{
+    flex:1 1 auto; min-width:44%; padding:12px 10px; border-radius:999px; border:none;
+    background:var(--accent-soft); color:var(--accent-strong); font-size:13px; font-weight:600; cursor:pointer;
+    transition:background .15s, color .15s;
+  }
+  .intent-btn.selected{background:var(--navy); color:var(--bg); border-color:var(--navy);}
+  #consent-check{
+    appearance:none; -webkit-appearance:none; width:18px; height:18px;
+    border:1.5px solid var(--accent); border-radius:4px; background:var(--card);
+    cursor:pointer; flex-shrink:0; position:relative; margin-top:2px;
+  }
+  #consent-check:checked{background:var(--accent); border-color:var(--accent);}
+  #consent-check:checked::after{
+    content:""; position:absolute; left:5px; top:1px; width:5px; height:9px;
+    border:solid var(--bg); border-width:0 2px 2px 0; transform:rotate(45deg);
+  }
+  @media (min-width: 640px){
+    .card{padding:28px 28px;}
+    .prompt-card{padding:38px 32px;}
+    .prompt-text{font-size:23px;}
+    header .brand{font-size:30px;}
+  }
+  .mission-card{
+    text-align:center; padding:32px 16px 24px; margin-top:12px;
+  }
+  .mission-card h3{
+    color:var(--ink); font-size:19px; font-weight:700; margin:0 0 16px;
+  }
+  .mission-card p{
+    color:var(--ink-soft); font-size:14px; line-height:1.7; max-width:480px; margin:0 auto 18px;
+  }
+  .mission-card .quote{
+    color:var(--accent-strong); font-size:13.5px; font-style:italic; margin:0 auto;
+  }
+  .notice-banner{
+    background:var(--warn-soft); color:var(--warn); border-radius:12px;
+    padding:12px 16px; font-size:13px; line-height:1.5; margin-bottom:16px; text-align:center;
+  }
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <header id="page-header">
+    <div class="brand">Apex Synchronia LLC</div>
+    <div class="tagline">Always Pursue Excellence</div>
+    <hr class="rule">
+    <p>Voice Data Collection</p>
+    <svg viewBox="0 0 640 190" width="100%" height="150" style="max-width:420px; display:block; margin:8px auto 0;">
+      <defs>
+        <radialGradient id="micGlow" cx="50%" cy="45%" r="55%">
+          <stop offset="0%" stop-color="#F0D9A8" stop-opacity="1"/>
+          <stop offset="45%" stop-color="#E8C68A" stop-opacity="0.6"/>
+          <stop offset="100%" stop-color="#E8C68A" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <circle cx="320" cy="95" r="109.2" fill="url(#micGlow)"/>
+      <circle cx="60" cy="35" r="2.5" fill="#B8874B" opacity="0.5"/>
+      <circle cx="580" cy="45" r="2" fill="#152A3B" opacity="0.35"/>
+      <circle cx="95" cy="155" r="1.8" fill="#8C6427" opacity="0.4"/>
+      <circle cx="550" cy="150" r="2.2" fill="#152A3B" opacity="0.3"/>
+      <circle cx="610" cy="105" r="1.8" fill="#8C6427" opacity="0.35"/>
+      <circle cx="140" cy="60" r="1.3" fill="#B8874B" opacity="0.3"/>
+      <circle cx="500" cy="150" r="1.3" fill="#152A3B" opacity="0.25"/>
+      <path d="M 218 100 A 38 38 0 0 1 218 62" stroke="#B8874B" stroke-width="2.5" fill="none" opacity="0.6" stroke-linecap="round"/>
+      <path d="M 200 100 A 55 55 0 0 1 200 45" stroke="#8C6427" stroke-width="2" fill="none" opacity="0.35" stroke-linecap="round"/>
+      <path d="M 422 100 A 38 38 0 0 0 422 62" stroke="#B8874B" stroke-width="2.5" fill="none" opacity="0.6" stroke-linecap="round"/>
+      <path d="M 440 100 A 55 55 0 0 0 440 45" stroke="#8C6427" stroke-width="2" fill="none" opacity="0.35" stroke-linecap="round"/>
+      <g transform="translate(320,95)">
+        <rect x="-22" y="-55" width="44" height="75" rx="22" fill="#152A3B"/>
+        <line x1="-13" y1="-40" x2="13" y2="-40" stroke="#F5F2EA" stroke-width="2" opacity="0.5"/>
+        <line x1="-13" y1="-30" x2="13" y2="-30" stroke="#F5F2EA" stroke-width="2" opacity="0.5"/>
+        <line x1="-13" y1="-20" x2="13" y2="-20" stroke="#F5F2EA" stroke-width="2" opacity="0.5"/>
+        <path d="M -32 -10 A 32 32 0 0 0 32 -10" stroke="#B8874B" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <line x1="0" y1="22" x2="0" y2="52" stroke="#152A3B" stroke-width="4" stroke-linecap="round"/>
+        <line x1="-24" y1="52" x2="24" y2="52" stroke="#152A3B" stroke-width="4" stroke-linecap="round"/>
+      </g>
+    </svg>
+  </header>
+
+  <div class="card" id="setup-screen">
+    <div class="notice-banner hidden" id="setup-notice"></div>
+    <label for="speaker-id" style="text-align:center;">Enter the ID you were given</label>
+    <input type="text" id="speaker-id" name="voice-session-id" placeholder="example: T001" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:280px; display:block; margin:0 auto 16px; text-align:center;">
+    <p style="font-size:12px; color:var(--ink-soft); margin:-12px 0 16px; text-align:center;">This should be the exact ID given to you by the Apex Synchronia Innovation team.</p>
+
+    <label style="display:flex; align-items:flex-start; gap:8px; font-size:12.5px; font-weight:400; color:var(--ink-soft); margin-bottom:18px; cursor:pointer;">
+      <input type="checkbox" id="consent-check">
+      <span>By tapping Start, I agree that my voice will be recorded for Apex Synchronia's Shona voice recognition project. My recordings will be stored securely and used only for this purpose.</span>
+    </label>
+    <button class="btn btn-primary" id="start-btn" style="width:auto; display:block; margin:0 auto; padding:14px 32px;">Start recording session</button>
+  </div>
+
+  <div class="card hidden" id="record-screen">
+    <div class="rep-label" id="assigned-id" style="text-align:center; margin-bottom:10px;"></div>
+    <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+    <div class="progress-label" id="progress-label">0 / 0</div>
+
+    <div class="prompt-card">
+      <div class="prompt-tag" id="prompt-tag">withdraw</div>
+      <div class="prompt-text" id="prompt-text" style="font-size:20px;">Muri paATM uye muri kuda kubvisa mari.</div>
+      <div class="rep-label" id="prompt-hint" style="margin-top:12px; font-style:italic;"></div>
+      <button class="intent-btn" id="play-prompt-btn" style="margin-top:14px; width:auto; padding:8px 16px;" type="button">🔊 Play prompt</button>
+      <audio id="prompt-audio" class="hidden"></audio>
+    </div>
+
+    <div class="status" id="status">Tap record, then respond in your own words — don't read anything aloud.</div>
+
+    <div class="stack">
+      <button class="btn btn-record" id="record-btn">● Record</button>
+      <audio id="playback" class="hidden" controls></audio>
+      <div class="hidden" id="intent-picker" style="margin-bottom:4px;">
+        <label style="text-align:center; display:block;">What did you say?</label>
+        <div class="row" id="intent-options" style="flex-wrap:wrap;"></div>
+      </div>
+      <div class="row hidden" id="after-record-row">
+        <button class="btn btn-secondary" id="redo-btn">Redo</button>
+        <button class="btn btn-primary" id="save-next-btn">Save &amp; Next</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card hidden" id="done-screen">
+    <svg viewBox="0 0 100 100" width="72" height="72" style="display:block; margin:0 auto 20px;">
+      <circle cx="50" cy="50" r="46" fill="none" stroke="#D4AA6A" stroke-width="3" opacity="0.5"/>
+      <path d="M 32 52 L 44 64 L 70 36" fill="none" stroke="#D4AA6A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <h2 style="font-size:22px; text-align:center; margin:0 0 6px;">Thank you</h2>
+    <p style="font-size:14px; color:var(--ink-soft); text-align:center; margin:0 0 24px;">Your ID: <strong id="done-id"></strong></p>
+    <p style="font-size:14.5px; color:var(--ink-soft); text-align:center; line-height:1.7; max-width:340px; margin:0 auto 24px;">Your recordings have been received and will help build Shona voice support for the Apex Synchronia ATM system. We appreciate your time and contribution.</p>
+    <p style="font-size:13px; color:var(--accent-strong); text-align:center; font-weight:600;" id="done-count"></p>
+  </div>
+
+  <div class="footnote" id="page-footnote">Your recordings are safe and private.</div>
+
+  <div class="mission-card" id="mission-section">
+    <h3>Our Mission</h3>
+    <p>Apex Synchronia operates to see change and development in the world. We are committed to catalysing meaningful global development through strategic investments in transformative ideas, exceptional people, and resilient systems.</p>
+    <p class="quote">"We build not just for profit, but for progress. Not just for today, but for generations."</p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script>
+// ---- Fill these in from Supabase → Settings → API before distributing this file ----
+const SUPABASE_URL = "https://cupkdprgdlhrlykcclsr.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN1cGtkcHJnZGxocmx5a2NjbHNyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwNzk5MjcsImV4cCI6MjA5ODY1NTkyN30.ZDPxn1ZbpromjfiUEkDWftv2uFoXd_BJohPzW-LdQN0";
+const STORAGE_BUCKET = "recordings";
+
+// ---- Fill these in from EmailJS (emailjs.com) to get a completion notification ----
+const EMAILJS_PUBLIC_KEY = "Eo3fd5zvKuoluIAfZ";
+const EMAILJS_SERVICE_ID = "service_b3ttxmd";
+const EMAILJS_TEMPLATE_ID = "template_zj81ur9";
+// --------------------------------------------------------------------------------
+
+let emailReady = false;
+try{
+  if(EMAILJS_PUBLIC_KEY && !EMAILJS_PUBLIC_KEY.startsWith("YOUR-")){
+    emailjs.init(EMAILJS_PUBLIC_KEY);
+    emailReady = true;
+  }
+}catch(e){ /* left false; notification simply won't send */ }
+
+function notifySessionComplete(speaker, count){
+  if(!emailReady) return;
+  emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+    speaker_id: speaker,
+    recordings_count: count,
+    completed_at: new Date().toLocaleString()
+  }).catch(() => { /* silent — notification is a nice-to-have, never blocks the user */ });
+}
+
+let sb = null;
+try{
+  if(SUPABASE_URL.startsWith("https://") && !SUPABASE_URL.includes("YOUR-PROJECT")){
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  }
+}catch(e){ /* left null; falls back to local-only mode */ }
+
+const PROMPTS = [
+  {slug:"language_english", tag:"language", text:"Sarudzai mutauro paATM. Taurai kuti: English.", hint:"Say the word \"English\".", audioFile:"01_language_english.wav",
+    knownTranscript:"English", knownIntent:"language_english"},
+  {slug:"language_shona", tag:"language", text:"Sarudzai mutauro paATM. Taurai kuti: Shona.", hint:"Say the word \"Shona\".", audioFile:"02_language_shona.wav",
+    knownTranscript:"Shona", knownIntent:"language_shona"},
+  {slug:"menu_open_1", tag:"menu", text:"Tinokubatsirai nei?", hint:"Think about wanting to take out cash — answer however you'd naturally say it.", audioFile:"03_withdraw.wav",
+    options:[{label:"Withdraw", value:"withdraw"},{label:"Deposit", value:"deposit"},{label:"Balance", value:"balance"},{label:"Cancel", value:"cancel"}]},
+  {slug:"menu_open_2", tag:"menu", text:"Tinokubatsirai nei?", hint:"Think about wanting to put money into your account — answer however you'd naturally say it.", audioFile:"04_deposit.wav",
+    options:[{label:"Withdraw", value:"withdraw"},{label:"Deposit", value:"deposit"},{label:"Balance", value:"balance"},{label:"Cancel", value:"cancel"}]},
+  {slug:"menu_open_3", tag:"menu", text:"Tinokubatsirai nei?", hint:"Think about wanting to check how much money you have — answer however you'd naturally say it.", audioFile:"05_balance.wav",
+    options:[{label:"Withdraw", value:"withdraw"},{label:"Deposit", value:"deposit"},{label:"Balance", value:"balance"},{label:"Cancel", value:"cancel"}]},
+  {slug:"confirm_hongu", tag:"confirm", text:"ATM yakubvunzai kuti: \"Ndizvo here?\" Pindurai kuti hongu.", hint:"", audioFile:"06_confirm_hongu.wav",
+    knownTranscript:"hongu", knownIntent:"confirm_yes"},
+  {slug:"confirm_kwete", tag:"confirm", text:"ATM yakubvunzai kuti: \"Ndizvo here?\" Pindurai kuti kwete.", hint:"", audioFile:"07_confirm_kwete.wav",
+    knownTranscript:"kwete", knownIntent:"confirm_no"},
+  {slug:"confirm_yes_en", tag:"confirm", text:"ATM yakubvunzai kuti: \"Ndizvo here?\" Pindurai \"yes\" nechirungu (say yes).", hint:"", audioFile:"08_confirm_yes.wav",
+    knownTranscript:"yes", knownIntent:"confirm_yes"},
+  {slug:"confirm_no_en", tag:"confirm", text:"ATM yakubvunzai kuti: \"Ndizvo here?\" Pindurai \"no\" nechirungu (say no).", hint:"", audioFile:"09_confirm_no.wav",
+    knownTranscript:"no", knownIntent:"confirm_no"},
+];
+
+let speakerId = "";
+let queue = []; // {promptIdx}
+let qi = 0;
+let mediaRecorder, chunks = [], currentBlob = null, currentMime = "audio/webm";
+let logRows = [];
+let selectedIntent = null;
+
+const el = id => document.getElementById(id);
+
+function showNotice(message){
+  const n = el("setup-notice");
+  n.textContent = message;
+  n.classList.remove("hidden");
+}
+function clearNotice(){
+  el("setup-notice").classList.add("hidden");
+}
+
+el("start-btn").onclick = async () => {
+  clearNotice();
+  if(!el("consent-check").checked){
+    showNotice("Please confirm you agree to have your voice recorded before starting.");
+    return;
+  }
+  const raw = el("speaker-id").value.trim();
+  if(!raw){ showNotice("Please enter the ID you were given."); return; }
+
+  if(sb){
+    el("start-btn").disabled = true;
+    el("start-btn").textContent = "Checking ID…";
+    try{
+      const {data, error} = await sb
+        .from("speakers")
+        .select("speaker_id")
+        .eq("speaker_id", raw)
+        .limit(1);
+      if(error || !data || data.length === 0){
+        showNotice(`"${raw}" was not recognized. Please check the ID you were given and try again.`);
+        el("start-btn").disabled = false;
+        el("start-btn").textContent = "Start recording session";
+        return;
+      }
+    }catch(e){
+      showNotice("Could not check your ID right now — please check your internet connection and try again.");
+      el("start-btn").disabled = false;
+      el("start-btn").textContent = "Start recording session";
+      return;
+    }
+    el("start-btn").disabled = false;
+    el("start-btn").textContent = "Start recording session";
+  }
+
+  speakerId = raw;
+  queue = [];
+  PROMPTS.forEach((p, idx) => { queue.push({promptIdx: idx}); });
+  qi = 0;
+
+  el("setup-screen").classList.add("hidden");
+  el("record-screen").classList.remove("hidden");
+  el("record-screen").classList.add("fade-in");
+  el("page-header").classList.add("hidden");
+  el("mission-section").classList.add("hidden");
+  el("page-footnote").classList.add("hidden");
+  document.body.classList.add("fullscreen-mode");
+  el("wrap").style.transform = "none";
+  el("assigned-id").textContent = `Your ID: ${speakerId}`;
+  showPrompt();
+};
+
+function showPrompt(){
+  const {promptIdx} = queue[qi];
+  const p = PROMPTS[promptIdx];
+  el("prompt-tag").textContent = p.tag;
+  el("prompt-text").textContent = p.text;
+  el("prompt-hint").textContent = p.hint ? `(${p.hint})` : "";
+  el("prompt-audio").src = `prompts/${p.audioFile}`;
+  el("play-prompt-btn").disabled = false;
+  el("play-prompt-btn").textContent = "🔊 Play prompt";
+  el("progress-fill").style.width = (qi / queue.length * 100) + "%";
+  el("progress-label").textContent = `${qi} / ${queue.length}`;
+  el("status").textContent = "Tap record, then respond in your own words — don't read anything aloud.";
+  el("record-btn").textContent = "● Record";
+  el("record-btn").classList.remove("recording");
+  el("record-btn").classList.remove("hidden");
+  el("playback").classList.add("hidden");
+  el("after-record-row").classList.add("hidden");
+  el("intent-picker").classList.add("hidden");
+  el("intent-options").innerHTML = "";
+  selectedIntent = null;
+  currentBlob = null;
+}
+
+el("play-prompt-btn").onclick = () => {
+  const audioEl = el("prompt-audio");
+  el("play-prompt-btn").disabled = true;
+  audioEl.play()
+    .then(() => {
+      audioEl.onended = () => { el("play-prompt-btn").disabled = false; };
+    })
+    .catch(() => {
+      el("play-prompt-btn").textContent = "Audio not available — read text above";
+      el("play-prompt-btn").disabled = false;
+    });
+};
+
+el("record-btn").onclick = async () => {
+  if(!mediaRecorder || mediaRecorder.state === "inactive"){
+    try{
+      const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      const mimeCandidates = ["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"];
+      currentMime = mimeCandidates.find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || "";
+      mediaRecorder = currentMime ? new MediaRecorder(stream, {mimeType: currentMime}) : new MediaRecorder(stream);
+      chunks = [];
+      mediaRecorder.ondataavailable = e => { if(e.data.size > 0) chunks.push(e.data); };
+      mediaRecorder.onstop = () => {
+        currentBlob = new Blob(chunks, {type: currentMime || "audio/webm"});
+        const url = URL.createObjectURL(currentBlob);
+        el("playback").src = url;
+        el("playback").classList.remove("hidden");
+        el("record-btn").classList.add("hidden");
+        stream.getTracks().forEach(t => t.stop());
+
+        const {promptIdx} = queue[qi];
+        const p = PROMPTS[promptIdx];
+
+        if(p.knownTranscript){
+          selectedIntent = p.knownIntent;
+          el("intent-picker").classList.add("hidden");
+          el("after-record-row").classList.remove("hidden");
+          el("status").textContent = "Listen back if you like, then tap Save & Next.";
+          return;
+        }
+
+        const optsWrap = el("intent-options");
+        optsWrap.innerHTML = "";
+        selectedIntent = null;
+        p.options.forEach(opt => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "intent-btn";
+          b.textContent = opt.label;
+          b.onclick = () => {
+            selectedIntent = opt.value;
+            [...optsWrap.children].forEach(c => c.classList.remove("selected"));
+            b.classList.add("selected");
+            el("after-record-row").classList.remove("hidden");
+          };
+          optsWrap.appendChild(b);
+        });
+        el("intent-picker").classList.remove("hidden");
+        el("after-record-row").classList.add("hidden");
+        el("status").textContent = "Listen back if you like, then tap what you said above.";
+      };
+      mediaRecorder.start();
+      el("record-btn").textContent = "■ Stop";
+      el("record-btn").classList.add("recording");
+      el("status").textContent = "Recording… tap stop when finished.";
+    }catch(err){
+      el("status").textContent = "Microphone access denied or unavailable. Please allow microphone access and try again.";
+    }
+  } else {
+    mediaRecorder.stop();
+  }
+};
+
+el("redo-btn").onclick = () => { showPrompt(); };
+
+el("save-next-btn").onclick = async () => {
+  if(!currentBlob || !selectedIntent) return;
+  const {promptIdx} = queue[qi];
+  const p = PROMPTS[promptIdx];
+  const ext = currentMime.includes("mp4") ? "m4a" : currentMime.includes("ogg") ? "ogg" : "webm";
+  const uniq = (crypto.randomUUID ? crypto.randomUUID().slice(0,6) : Math.random().toString(16).slice(2,8));
+  const filename = `${speakerId}_${String(qi+1).padStart(3,"0")}_${selectedIntent}_${uniq}.${ext}`;
+
+  el("save-next-btn").disabled = true;
+
+  if(!sb){
+    el("status").textContent = "No server connection configured — cannot save. Please contact the organizer.";
+    el("save-next-btn").disabled = false;
+    return;
+  }
+
+  el("status").textContent = "Uploading…";
+  try{
+    const {error: upErr} = await sb.storage
+      .from(STORAGE_BUCKET)
+      .upload(`recordings/${filename}`, currentBlob, {contentType: currentMime || "audio/webm"});
+    if(upErr) throw upErr;
+
+    const {error: logErr} = await sb.from("recordings_log").insert({
+      filename, speaker: speakerId, transcript: p.knownTranscript || "PENDING_TRANSCRIPTION", intent: selectedIntent
+    });
+    if(logErr) throw logErr;
+
+    el("status").textContent = "Uploaded ✓";
+  }catch(err){
+    el("status").textContent = "Upload failed — check your connection and tap Save & Next to try again.";
+    el("save-next-btn").disabled = false;
+    return;
+  }
+
+  logRows.push({filename, speaker: speakerId, scenario_shown: p.text, intent: selectedIntent});
+
+  qi++;
+  el("save-next-btn").disabled = false;
+  if(qi < queue.length){
+    setTimeout(showPrompt, 300);
+  } else {
+    el("record-screen").classList.add("hidden");
+    el("done-screen").classList.remove("hidden");
+    el("done-screen").classList.add("fade-in");
+    el("done-id").textContent = speakerId;
+    el("done-count").textContent = `${logRows.length} recordings uploaded successfully`;
+    notifySessionComplete(speakerId, logRows.length);
+  }
+};
+
+
+function fitPage(){
+  if(document.body.classList.contains("fullscreen-mode")) return;
+  const wrap = el("wrap");
+  wrap.style.transform = "none";
+  const contentHeight = wrap.scrollHeight;
+  const available = window.innerHeight - 40;
+  const scale = Math.min(1, available / contentHeight);
+  wrap.style.transform = `scale(${scale})`;
+  wrap.style.transformOrigin = "top center";
+}
+window.addEventListener("resize", fitPage);
+window.addEventListener("load", () => {
+  fitPage();
+  setTimeout(fitPage, 150);
+  setTimeout(fitPage, 500);
+});
+if(window.ResizeObserver){
+  new ResizeObserver(fitPage).observe(el("wrap"));
+}
+fitPage();
+</script>
+</body>
+</html>
